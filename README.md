@@ -4,6 +4,8 @@
 
 ## Grover の探索
 
+まず処理の本筋を知りたい場合は、[擬似コードと振幅の変化](grover-pseudocode.md)から読むことができます。
+
 ```sh
 go run .
 go run . -qubits 2 -target 2 -steps 1
