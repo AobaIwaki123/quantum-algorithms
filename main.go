@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 )
 
 // State は各候補の振幅を保持する。今回の回路では振幅は実数で足りる。
@@ -15,9 +16,9 @@ type State struct {
 }
 
 // NewState は全候補が同じ確率で測定される状態を用意する。
-func NewState(qubits, target int) *State {
+func NewState(qubits, target int) State {
 	size := 1 << qubits
-	state := &State{Qubits: qubits, Target: target, Amplitudes: make([]float64, size)}
+	state := State{Qubits: qubits, Target: target, Amplitudes: make([]float64, size)}
 	for i := range state.Amplitudes {
 		state.Amplitudes[i] = 1 / math.Sqrt(float64(size))
 	}
@@ -25,23 +26,35 @@ func NewState(qubits, target int) *State {
 }
 
 // MarkTarget は正解の振幅の符号を反転する教材用のオラクル。
-func (s *State) MarkTarget() {
-	s.Amplitudes[s.Target] *= -1
+func MarkTarget(state State) State {
+	next := state
+	next.Amplitudes = slices.Clone(state.Amplitudes)
+	next.Amplitudes[state.Target] *= -1
+	return next
 }
 
 // Diffuse は各振幅を全振幅の平均について反転する。
-func (s *State) Diffuse() {
+func Diffuse(state State) State {
 	var sum float64
-	for _, amplitude := range s.Amplitudes {
+	for _, amplitude := range state.Amplitudes {
 		sum += amplitude
 	}
-	average := sum / float64(len(s.Amplitudes))
-	for i, amplitude := range s.Amplitudes {
-		s.Amplitudes[i] = 2*average - amplitude
+	average := sum / float64(len(state.Amplitudes))
+	next := state
+	next.Amplitudes = make([]float64, len(state.Amplitudes))
+	for i, amplitude := range state.Amplitudes {
+		next.Amplitudes[i] = 2*average - amplitude
 	}
+	return next
 }
 
-func (s *State) Show(step int) {
+// GroverStep は正解をマークし、振幅を拡散した次の状態を返す。
+func GroverStep(state State) State {
+	marked := MarkTarget(state)
+	return Diffuse(marked)
+}
+
+func (s State) Show(step int) {
 	var total float64
 	for _, amplitude := range s.Amplitudes {
 		total += amplitude * amplitude
@@ -73,8 +86,7 @@ func main() {
 	fmt.Printf("候補 %d 個、正解 |%0*b⟩。オラクルは教材用に正解を直接参照します。\n", len(state.Amplitudes), state.Qubits, state.Target)
 	state.Show(0)
 	for step := 1; step <= *steps; step++ {
-		state.MarkTarget()
-		state.Diffuse()
+		state = GroverStep(state)
 		state.Show(step)
 	}
 }
